@@ -59,7 +59,7 @@ CORS_ORIGIN_ALLOW_ALL = True
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': 'redis://redis:6379/1',  
+        'LOCATION': os.environ.get('REDIS_URL', 'redis://redis:6379') + '/1',  
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
         },
@@ -75,7 +75,7 @@ SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
 SESSION_CACHE_ALIAS = 'default'
 
 # Celery Configuration Options
-CELERY_BROKER_URL = 'redis://redis:6379/0'  
+CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://redis:6379') + '/0'  
 CELERY_RESULT_BACKEND = 'django-db'  
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
@@ -108,8 +108,8 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('POSTGRES_DB'),
         'USER': os.environ.get('POSTGRES_USER'),
-        'HOST': 'db',
-        'PORT': 5432,
+        'HOST': os.environ.get('POSTGRES_HOST', 'db'),
+        'PORT': int(os.environ.get('POSTGRES_PORT', 5432)),
         'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
     }
 }
@@ -203,8 +203,8 @@ if 'test' in sys.argv or 'pytest' in sys.modules:
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'test_db_for_pytest',
         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'HOST': 'db',
-        'PORT': 5432,
+        'HOST': os.environ.get('POSTGRES_HOST', 'db'),
+        'PORT': int(os.environ.get('POSTGRES_PORT', 5432)),
         'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'postgres'),
         'TEST': {
             'NAME': 'test_db_for_pytest',
