@@ -55,3 +55,17 @@ def client(fastapi_app_fixture):
 def enable_db_access_for_all_tests(db):
     """Enable database access for all tests."""
     pass
+
+
+@pytest.fixture
+def auth_token(test_user):
+    """An API token for ``test_user``."""
+    from rest_framework.authtoken.models import Token
+    token, _ = Token.objects.get_or_create(user=test_user)
+    return token.key
+
+
+@pytest.fixture
+def auth_client(fastapi_app_fixture, auth_token):
+    """A FastAPI test client authenticated as ``test_user``."""
+    return TestClient(fastapi_app_fixture, headers={"Authorization": f"Bearer {auth_token}"})

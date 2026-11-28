@@ -79,22 +79,44 @@ def test_login_nonexistent_user(client):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_password_reset(client, test_user):
-    response = client.post("/password_reset/", json={
+def test_password_reset(auth_client, test_user):
+    response = auth_client.post("/password_reset/", json={
         "username": "testuser",
         "new_password": "newpassword123"
     })
     assert response.status_code == 200
     assert response.json()["message"] == "Password updated successfully"
-    
+
     # Verify password was changed
     user = authenticate(username='testuser', password='newpassword123')
     assert user is not None
 
 
 @pytest.mark.django_db
-def test_password_reset_nonexistent_user(client):
+def test_password_reset_requires_auth(client, test_user):
     response = client.post("/password_reset/", json={
+        "username": "testuser",
+        "new_password": "hijacked123"
+    })
+    assert response.status_code == 401
+    assert authenticate(username='testuser', password='testpassword') is not None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_password_reset_other_user_forbidden(auth_client, test_user):
+    User.objects.filter(username="victim").delete()
+    User.objects.create_user(username="victim", email="victim@example.com", password="victimpass")
+    response = auth_client.post("/password_reset/", json={
+        "username": "victim",
+        "new_password": "hijacked123"
+    })
+    assert response.status_code == 403
+    assert authenticate(username='victim', password='victimpass') is not None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_password_reset_nonexistent_user(auth_client):
+    response = auth_client.post("/password_reset/", json={
         "username": "nonexistent",
         "new_password": "newpassword123"
     })
@@ -206,9 +228,8 @@ def test_signup_duplicate_email(client):
         "email": "same@example.com",
         "password": "password123"
     })
-    # Django will allow this, but we should test the behavior
-    # The test might pass or fail depending on model constraints
-    assert response.status_code in [200, 400, 500]
+    assert response.status_code == 400
+    assert "email already exists" in response.json()["detail"]
 
 @pytest.mark.django_db
 def test_signup_invalid_data(client):
