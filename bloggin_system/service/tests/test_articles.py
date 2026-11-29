@@ -1,4 +1,8 @@
+import io as _io
+
 import pytest
+from PIL import Image as _Image
+from rest_framework.authtoken.models import Token
 from service.models import Article, Category
 from django.contrib.auth import get_user_model
 
@@ -537,3 +541,78 @@ def test_diagnostics_endpoint(client):
     assert isinstance(data["comment_count"], int)
 
 
+
+
+# --- UI-related article features -------------------------------------------------
+
+
+@pytest.mark.django_db(transaction=True)
+def test_article_status_categories_and_total_header(auth_client, test_user):
+    Article.objects.all().delete()
+    category = Category.objects.create(name="Engineering")
+    response = auth_client.post("/articles/", json={
+        "title": "Published one", "content": "Body", "tags": "a",
+        "status": "published", "categories": [category.id],
+    })
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "published"
+    assert data["categories"][0]["name"] == "Engineering"
+    assert "email" not in data["author"]
+
+    auth_client.post("/articles/", json={"title": "Draft one", "content": "Body"})
+
+    response = auth_client.get("/articles/?status=published&sort=newest")
+    assert response.headers["X-Total-Count"] == "1"
+    assert [a["title"] for a in response.json()] == ["Published one"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_draft_listing_only_returns_own_drafts(auth_client, client, test_user):
+    Article.objects.all().delete()
+    other = User.objects.create_user(username="other_author", password="pw")
+    Article.objects.create(title="Their draft", content="c", author=other, status="draft")
+    Article.objects.create(title="My draft", content="c", author=test_user, status="draft")
+
+    assert client.get("/articles/?status=draft").status_code == 401
+    titles = [a["title"] for a in auth_client.get("/articles/?status=draft").json()]
+    assert titles == ["My draft"]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_create_article_unknown_category(auth_client):
+    response = auth_client.post("/articles/", json={"title": "T", "content": "C", "categories": [999999]})
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db(transaction=True)
+def test_cover_upload(auth_client, test_user, settings, tmp_path):
+    settings.MEDIA_ROOT = str(tmp_path)
+    article = Article.objects.create(title="With cover", content="c", author=test_user)
+    buf = _io.BytesIO()
+    _Image.new("RGB", (8, 8), "blue").save(buf, format="JPEG")
+    response = auth_client.post(f"/articles/{article.id}/cover/", files={"file": ("c.jpg", buf.getvalue(), "image/jpeg")})
+    assert response.status_code == 200
+    assert response.json()["cover_image"].startswith("/media/images/")
+    response = auth_client.delete(f"/articles/{article.id}/cover/")
+    assert response.json()["cover_image"] is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_delete_comment_permissions(auth_client, client, test_user):
+    from service.models import Comment
+    other = User.objects.create_user(username="commenter", password="pw")
+    other_token = Token.objects.create(user=other).key
+    article = Article.objects.create(title="T", content="c", author=other)
+    comment = Comment.objects.create(article=article, user=other, content="mine")
+
+    # test_user is neither the commenter nor the article author
+    response = auth_client.delete(f"/articles/{article.id}/comments/{comment.id}/")
+    assert response.status_code == 403
+
+    response = client.delete(
+        f"/articles/{article.id}/comments/{comment.id}/",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+    assert response.status_code == 200
+    assert not Comment.objects.filter(id=comment.id).exists()
