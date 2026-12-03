@@ -8,6 +8,9 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
 
   # Apply database migrations
   python bloggin_system/manage.py migrate
+
+  # Create/refresh the built-in help FAQs (idempotent)
+  python bloggin_system/manage.py seed_faqs
 fi
 
 # Execute the command passed to the script
