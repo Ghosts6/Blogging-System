@@ -59,7 +59,7 @@ CORS_ORIGIN_ALLOW_ALL = True
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': 'redis://redis:6379/1',  
+        'LOCATION': os.environ.get('REDIS_URL', 'redis://redis:6379') + '/1',  
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
         },
@@ -75,7 +75,7 @@ SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
 SESSION_CACHE_ALIAS = 'default'
 
 # Celery Configuration Options
-CELERY_BROKER_URL = 'redis://redis:6379/0'  
+CELERY_BROKER_URL = os.environ.get('REDIS_URL', 'redis://redis:6379') + '/0'  
 CELERY_RESULT_BACKEND = 'django-db'  
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
@@ -93,7 +93,19 @@ ROOT_URLCONF = 'bloggin_system.urls'
 
 MEDIA_URL = '/media/'
 
-MEDIA_ROOT = os.path.join(BASE_DIR, 'Media') 
+MEDIA_ROOT = os.path.join(BASE_DIR, 'Media')
+os.makedirs(MEDIA_ROOT, exist_ok=True)
+
+# Web UI
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://127.0.0.1:3000')
+# Comma separated list of origins allowed to call the FastAPI service directly.
+# The bundled UI goes through a same-origin proxy, so this is only needed for other clients.
+CORS_ALLOWED_ORIGINS_API = [o.strip() for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if o.strip()]
+
+# There is no mail server configured, so the password reset token is only delivered through
+# the (simulated) Celery email task. Set this to "true" in local/demo setups to also return
+# the token in the API response. NEVER enable it in production: anyone could reset any account.
+PASSWORD_RESET_EXPOSE_TOKEN = os.environ.get('PASSWORD_RESET_EXPOSE_TOKEN', 'false').lower() == 'true'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -108,8 +120,8 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': os.environ.get('POSTGRES_DB'),
         'USER': os.environ.get('POSTGRES_USER'),
-        'HOST': 'db',
-        'PORT': 5432,
+        'HOST': os.environ.get('POSTGRES_HOST', 'db'),
+        'PORT': int(os.environ.get('POSTGRES_PORT', 5432)),
         'PASSWORD': os.environ.get('POSTGRES_PASSWORD'),
     }
 }
@@ -203,8 +215,8 @@ if 'test' in sys.argv or 'pytest' in sys.modules:
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': 'test_db_for_pytest',
         'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'HOST': 'db',
-        'PORT': 5432,
+        'HOST': os.environ.get('POSTGRES_HOST', 'db'),
+        'PORT': int(os.environ.get('POSTGRES_PORT', 5432)),
         'PASSWORD': os.environ.get('POSTGRES_PASSWORD', 'postgres'),
         'TEST': {
             'NAME': 'test_db_for_pytest',
@@ -214,6 +226,9 @@ if 'test' in sys.argv or 'pytest' in sys.modules:
     
     # Disable password validators for faster tests
     AUTH_PASSWORD_VALIDATORS = []
+
+    # Tests exercise the full reset flow without a mail server
+    PASSWORD_RESET_EXPOSE_TOKEN = True
     
     # Use dummy cache backend for tests (no Redis needed)
     CACHES = {

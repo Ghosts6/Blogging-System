@@ -17,6 +17,13 @@ dist/
 # Log files
 Logs/
 
+# User uploads
+Media/
+
+# Frontend
+node_modules/
+frontend/dist/
+
 # Unit test / coverage reports
 htmlcov/
 .tox/
