@@ -101,6 +101,10 @@ Articles accept optional `status` (`draft`/`published`) and `categories` (list o
    ```
 4. Open the web UI at http://127.0.0.1:3000. The API docs are at http://127.0.0.1:3000/api/docs (or directly at http://127.0.0.1:8001/docs).
 
+## 🎬 Demo video 
+
+[blogging_system.webm](https://github.com/user-attachments/assets/51471c2b-1332-47d3-95de-19fa230b209b)
+
 ### Demo data
 Fill the blog with demo users (kia, lucia, jason, alex, maya, noah), stories, cover images and responses, e.g. before recording a demo:
 ```bash
