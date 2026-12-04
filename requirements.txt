@@ -9,6 +9,8 @@ fastapi==0.165.0
 uvicorn[standard]==0.54.0
 python-multipart==0.0.34
 pydantic==2.14.4
+# 1.46 made _logs.get_logger() args keyword-only, which breaks fastapi 0.165.x telemetry
+opentelemetry-api==1.45.3
 
 # --- Data / infra ---
 psycopg2==2.9.13
